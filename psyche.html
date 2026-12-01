@@ -207,6 +207,8 @@
   <div id="topbar">
     <span class="brand">Психея <small>кабинет психолога</small></span>
     <span class="spacer"></span>
+    <button class="btn-ghost" id="btn-sounds">Звуки</button>
+    <button class="btn-ghost" id="btn-books">Литература</button>
     <button class="btn-ghost" id="btn-master">Мастер</button>
     <button class="btn-ghost" id="btn-report">Отчёт</button>
     <button class="btn-ghost" id="btn-audit">Журнал</button>
@@ -1084,74 +1086,101 @@ function testTitle(scaleId){
    работает офлайн. Каждый звук имеет назначение: расслабиться или собраться. */
 
 const SOUND_LIBRARY = [
+  /* ── Природа ── */
   {
-    id: "breath",
-    name: "Дыхание 4–7–8",
-    purpose: "relax",
+    id: "forest", name: "Утро в лесу", kind: "nature", purpose: "relax",
+    about: "Шелест листвы и редкие птичьи переливы. Живой фон, который мягко отвлекает от навязчивых мыслей.",
+    when: "Для чтения, работы и утреннего спокойствия",
+    helps: ["gad","depressive_episode","adaptation"]
+  },
+  {
+    id: "rain", name: "Дождь за окном", kind: "nature", purpose: "relax",
+    about: "Ровный шум дождя с отдельными каплями по стеклу. Один из самых надёжных фонов для сна.",
+    when: "Перед сном, при тревоге и руминации",
+    helps: ["insomnia","gad","depressive_episode"]
+  },
+  {
+    id: "storm", name: "Гроза вдали", kind: "nature", purpose: "relax",
+    about: "Дождь с редкими далёкими раскатами грома. Глубокие низкие звуки дают ощущение укрытия.",
+    when: "Когда нужно почувствовать себя в безопасности",
+    helps: ["ptsd","gad","insomnia"]
+  },
+  {
+    id: "stream", name: "Лесной ручей", kind: "nature", purpose: "relax",
+    about: "Журчание воды с пузырьками и перекатами. Хорошо маскирует звуки офиса и квартиры.",
+    when: "Для концентрации и для засыпания",
+    helps: ["gad","insomnia","adaptation"]
+  },
+  {
+    id: "waves", name: "Морской прибой", kind: "nature", purpose: "relax",
+    about: "Медленные волны с нарастанием и отступлением. Задаёт ритм спокойного дыхания.",
+    when: "Для медитации и расслабления",
+    helps: ["gad","insomnia","depressive_episode"]
+  },
+  {
+    id: "wind", name: "Ветер в поле", kind: "nature", purpose: "relax",
+    about: "Свободный ветер с порывами и травяным шорохом. Расширяет ощущение пространства.",
+    when: "При чувстве сжатости и зажатости",
+    helps: ["panic","gad","adaptation"]
+  },
+  {
+    id: "campfire", name: "Костёр", kind: "nature", purpose: "ground",
+    about: "Потрескивание огня и низкий гул. Сильно «заземляет» — возвращает в тело и момент.",
+    when: "При диссоциации, панике, чувстве пустоты",
+    helps: ["ptsd","panic","personality_borderline"]
+  },
+  {
+    id: "crickets", name: "Ночь в деревне", kind: "nature", purpose: "relax",
+    about: "Сверчки и тихий ночной воздух. Классический звук для засыпания.",
+    when: "Перед сном",
+    helps: ["insomnia"]
+  },
+  {
+    id: "birds", name: "Птицы на рассвете", kind: "nature", purpose: "focus",
+    about: "Перекличка птиц — светлый звук, который помогает включиться утром.",
+    when: "При апатии, для утренней активации",
+    helps: ["depressive_episode","adaptation"]
+  },
+
+  /* ── Тоны и ритмы ── */
+  {
+    id: "breath", name: "Дыхание 4–7–8", kind: "tone", purpose: "relax",
     about: "Мягкий тон и медленный круг помогают дышать: вдох 4 секунды, задержка 7, выдох 8.",
-    when: "Перед сном, при остром волнении, перед выступлением",
+    when: "При остром волнении, перед выступлением, перед сном",
     helps: ["gad","panic","insomnia","adaptation"]
   },
   {
-    id: "pink",
-    name: "Розовый шум",
-    purpose: "relax",
-    about: "Ровный шум, похожий на тихий дождь за окном. Снижает фоновую тревогу и облегчает засыпание.",
+    id: "pink", name: "Розовый шум", kind: "tone", purpose: "relax",
+    about: "Ровный шум, похожий на тихий дождь за стеной. Снижает фоновую тревогу.",
     when: "При тревоге, для концентрации в шумном месте",
     helps: ["gad","insomnia","adaptation"]
   },
   {
-    id: "brown",
-    name: "Коричневый шум",
-    purpose: "ground",
-    about: "Глубокий низкий гул, похожий на прибой или шум вентиляции. Помогает «заземлиться» при панике.",
+    id: "brown", name: "Коричневый шум", kind: "tone", purpose: "ground",
+    about: "Глубокий низкий гул, похожий на вентиляцию. Помогает «заземлиться» при панике.",
     when: "При панической атаке, при диссоциации",
     helps: ["panic","ptsd","gad"]
   },
   {
-    id: "waves",
-    name: "Морской прибой",
-    purpose: "relax",
-    about: "Медленные волны шума с плавным нарастанием и отступлением. Задаёт ритм спокойного дыхания.",
-    when: "Для расслабления, медитации, перед сном",
-    helps: ["gad","insomnia","depressive_episode"]
-  },
-  {
-    id: "rain",
-    name: "Дождь в лесу",
-    purpose: "relax",
-    about: "Шум дождя с редкими каплями и мягкими шорохами. Отвлекает от навязчивых мыслей.",
-    when: "При руминации, для работы и чтения",
-    helps: ["gad","depressive_episode","insomnia"]
-  },
-  {
-    id: "bowls",
-    name: "Поющие чаши",
-    purpose: "relax",
-    about: "Редкие глубокие тоны с долгим затуханием. Успокаивают и помогают войти в состояние «здесь и сейчас».",
+    id: "bowls", name: "Поющие чаши", kind: "tone", purpose: "relax",
+    about: "Редкие глубокие тоны с долгим затуханием. Помогают войти в состояние «здесь и сейчас».",
     when: "Для медитации, при эмоциональном истощении",
     helps: ["gad","depressive_episode","adaptation","alexithymia"]
   },
   {
-    id: "metronome",
-    name: "Метроном 60",
-    purpose: "focus",
+    id: "metronome", name: "Метроном 60", kind: "tone", purpose: "focus",
     about: "Ровный ритм 60 ударов в минуту. Помогает собраться, начать дело и удержать темп.",
     when: "При прокрастинации, для работы и учёбы",
     helps: ["depressive_episode","gad"]
   },
   {
-    id: "pulse",
-    name: "Ритм для активности",
-    purpose: "focus",
+    id: "pulse", name: "Ритм для активности", kind: "tone", purpose: "focus",
     about: "Более частый мягкий пульс. Помогает включиться, когда нет сил начать.",
     when: "При апатии, для утренней активации",
     helps: ["depressive_episode"]
   },
   {
-    id: "chime",
-    name: "Колокольчики",
-    purpose: "focus",
+    id: "chime", name: "Колокольчики", kind: "tone", purpose: "focus",
     about: "Светлые редкие отзвуки. Освежают внимание при утомлении.",
     when: "При усталости, для переключения между задачами",
     helps: ["adaptation","gad"]
@@ -2071,8 +2100,8 @@ function bookLinks(b){
 /* ─────────────────────────── ВКЛАДКА «КНИГИ» ─────────────────────────── */
 
 function tabBooks(c){
-  const recs = bookRecommendations(c);
-  const rated = (db.bookRatings && db.bookRatings[c.id]) || {};
+  const recs = c ? bookRecommendations(c) : BOOK_LIBRARY.slice(0, 4);
+  const rated = (c && db.bookRatings && db.bookRatings[c.id]) || {};
 
   let html = `<div class="hint" style="margin-bottom:12px;">
     Здесь можно скачать материалы и отдать клиенту, а также отметить, какие книги
@@ -2115,7 +2144,7 @@ function tabBooks(c){
   // ── Материалы для клиента ──
   html += `<h3 style="margin:0 0 10px; text-transform:uppercase; letter-spacing:.7px;
     color:var(--muted); font-size:14px;">Материалы для клиента (скачать и отдать)</h3>`;
-  const matRecs = materialRecommendations(c);
+  const matRecs = c ? materialRecommendations(c) : MATERIALS.slice(0, 4);
   for(const m of matRecs){
     html += `<div class="card" style="border-color:var(--accent);">
       <div style="display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap;">
@@ -2162,7 +2191,7 @@ function tabBooks(c){
   }
 
   html += `<h3 style="margin:22px 0 10px; text-transform:uppercase; letter-spacing:.7px;
-    color:var(--muted); font-size:14px;">Книги: рекомендовано</h3>`;
+    color:var(--muted); font-size:14px;">${c ? "Книги: рекомендовано" : "Книги: с чего начать"}</h3>`;
 
   if(!recs.length){
     html += `<div class="card"><p style="color:var(--muted);">
@@ -2185,10 +2214,11 @@ function tabBooks(c){
         </div>
         <div style="display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap;">
           <span style="font-size:12.5px; color:var(--muted);">Оценка клиента:</span>
-          ${[1,2,3,4,5].map(n=>`<button class="rate-star ${r>=n?'on':''}"
-            onclick="rateBook('${b.id}',${n});renderDetail();switchTab('books')"
-            title="${n} из 5">★</button>`).join("")}
-          <span style="font-size:12.5px; color:var(--muted);">${r?r+' из 5':'не оценена'}</span>
+          ${c ? [1,2,3,4,5].map(n=>`<button class="rate-star ${r>=n?'on':''}"
+            onclick="rateBook('${b.id}',${n});refreshBooks()"
+            title="${n} из 5">★</button>`).join("")
+            : `<span style="font-size:12.5px; color:var(--muted);">выберите клиента, чтобы оценить</span>`}
+          ${c && r ? `<span style="font-size:12.5px; color:var(--muted);">${r} из 5</span>` : ''}
           <span style="flex:1;"></span>
           ${BOOK_NOTES[b.id]?`<button class="btn-soft" style="padding:5px 12px;"
             onclick="downloadBookNote('${esc(b.id)}')">⬇ Конспект</button>
@@ -2214,10 +2244,11 @@ function tabBooks(c){
       </div>
       <div style="display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap;">
         <span style="font-size:12.5px; color:var(--muted);">Оценка:</span>
-        ${[1,2,3,4,5].map(n=>`<button class="rate-star ${r>=n?'on':''}"
-          onclick="rateBook('${b.id}',${n});renderDetail();switchTab('books')"
-          title="${n} из 5">★</button>`).join("")}
-        ${r?`<span style="font-size:12.5px; color:var(--muted);">${r} из 5</span>`:''}
+        ${c ? [1,2,3,4,5].map(n=>`<button class="rate-star ${r>=n?'on':''}"
+          onclick="rateBook('${b.id}',${n});refreshBooks()"
+          title="${n} из 5">★</button>`).join("")
+          : `<span style="font-size:12.5px; color:var(--muted);">выберите клиента, чтобы оценить</span>`}
+        ${c && r ? `<span style="font-size:12.5px; color:var(--muted);">${r} из 5</span>` : ''}
         <span style="flex:1;"></span>
         ${BOOK_NOTES[b.id]?`<button class="btn-soft" style="padding:5px 12px;"
           onclick="downloadBookNote('${esc(b.id)}')">⬇ Конспект</button>
@@ -2682,6 +2713,7 @@ async function dbDelete(key){
 let db = null;          // расшифрованная база
 let currentClientId = null;
 let currentTab = "card";
+let globalView = null;   // "sounds" | "books" — разделы без клиента
 
 function newDB(){
   const salt = new Uint8Array(16);
@@ -2805,7 +2837,51 @@ function renderClients(){
 
 /* ============================ РЕНДЕР: КАРТОЧКА ============================ */
 
+/* ─── Разделы без клиента: звуки и литература ─── */
+
+function openGlobal(view){
+  globalView = view;
+  renderDetail();
+}
+
+function closeGlobal(){
+  globalView = null;
+  renderDetail();
+}
+
+function refreshSounds(){
+  if(globalView === "sounds"){ renderGlobal(); }
+  else { renderDetail(); switchTab("sounds"); }
+}
+
+function refreshBooks(){
+  if(globalView === "books"){ renderGlobal(); }
+  else { renderDetail(); switchTab("books"); }
+}
+
+function renderGlobal(){
+  const box = $("#detail-content");
+  const c = client(currentClientId);
+  const isSounds = globalView === "sounds";
+  const title = isSounds ? "Звуки и музыка" : "Литература и материалы";
+  const sub = c
+    ? "Клиент: " + esc(c.code) + " — рекомендации учитывают его состояние"
+    : "Клиент не выбран — показаны общие материалы";
+
+  box.innerHTML = `
+    <div class="detail-head">
+      <h2>${title}</h2>
+      <span class="spacer"></span>
+      <button class="btn-ghost" onclick="closeGlobal()">← Назад</button>
+    </div>
+    <div class="hint" style="margin-bottom:14px;">${sub}</div>
+    <div id="tab-content"></div>`;
+  const target = box.querySelector("#tab-content");
+  target.innerHTML = isSounds ? tabSounds(c) : tabBooks(c);
+}
+
 function renderDetail(){
+  if(globalView){ renderGlobal(); return; }
   const c = client(currentClientId);
   const box = $("#detail-content");
   if(!c){
@@ -3554,10 +3630,17 @@ function addPlanToSession(methodId){
 
 /* ─────────────────────────── ВКЛАДКА «ЗВУКИ» ─────────────────────────── */
 
+function playlistKey(){
+  return currentClientId || "__global";
+}
+
 function tabSounds(c){
   if(!db.playlists) db.playlists = {};
-  const pl = db.playlists[c.id] || (db.playlists[c.id] = []);
-  const recs = soundRecommendations(c);
+  const key = playlistKey();
+  const pl = db.playlists[key] || (db.playlists[key] = []);
+  const recs = c ? soundRecommendations(c) : SOUND_LIBRARY.slice(0, 4).map(snd => ({
+    sound: snd, pct: 80, reasons: []
+  }));
   const playingId = AudioEngine.current;
 
   let html = `<div class="hint" style="margin-bottom:12px;">
@@ -3578,7 +3661,7 @@ function tabSounds(c){
 
   // Рекомендации
   html += `<h3 style="margin:18px 0 10px; text-transform:uppercase; letter-spacing:.7px;
-    color:var(--muted); font-size:14px;">Рекомендовано этому клиенту</h3>`;
+    color:var(--muted); font-size:14px;">${c ? "Рекомендовано этому клиенту" : "С чего начать"}</h3>`;
   if(recs.length){
     for(const r of recs){
       html += `<div class="card" style="border-color:var(--accent);">
@@ -3633,10 +3716,17 @@ function tabSounds(c){
       Плейлист пуст. Добавьте звуки из библиотеки ниже — они будут играть по очереди.</p></div>`;
   }
 
-  // Библиотека
-  html += `<h3 style="margin:22px 0 10px; text-transform:uppercase; letter-spacing:.7px;
-    color:var(--muted); font-size:14px;">Библиотека звуков</h3>`;
-  for(const snd of SOUND_LIBRARY){
+  // Библиотека: природа и тоны отдельно
+  const groups = [
+    ["nature", "Природа"],
+    ["tone", "Тоны и ритмы"]
+  ];
+  for(const [kind, kindTitle] of groups){
+    const list = SOUND_LIBRARY.filter(x=>x.kind === kind);
+    if(!list.length) continue;
+    html += `<h3 style="margin:22px 0 10px; text-transform:uppercase; letter-spacing:.7px;
+      color:var(--muted); font-size:14px;">${kindTitle}</h3>`;
+    for(const snd of list){
     const label = snd.purpose === "focus" ? "собраться"
       : snd.purpose === "ground" ? "заземление" : "расслабиться";
     html += `<div class="card">
@@ -3651,6 +3741,7 @@ function tabSounds(c){
       <div style="font-size:13px; margin-top:6px;">${esc(snd.about)}</div>
       <div style="font-size:12px; color:var(--muted); margin-top:4px;">Когда: ${esc(snd.when)}</div>
     </div>`;
+    }
   }
 
   // Дыхательный круг
@@ -3665,7 +3756,7 @@ function tabSounds(c){
 /* Управление звуком */
 function playSound(id){
   if(AudioEngine.start(id)){
-    renderDetail(); switchTab("sounds");
+    refreshSounds();
     const btn = document.querySelector(`[onclick="playSound('${id}')"]`);
     if(btn) btn.textContent = "▶ Играет";
   }
@@ -3674,44 +3765,44 @@ function playSound(id){
 function stopSound(){
   AudioEngine.stop();
   if(playlistTimer){ clearInterval(playlistTimer); playlistTimer = null; }
-  renderDetail(); switchTab("sounds");
+  refreshSounds();
 }
 
 /* Плейлист */
 function addToPlaylist(soundId){
-  const c = client(currentClientId);
   if(!db.playlists) db.playlists = {};
-  if(!db.playlists[c.id]) db.playlists[c.id] = [];
-  db.playlists[c.id].push({soundId, minutes: 5});
+  const key = playlistKey();
+  if(!db.playlists[key]) db.playlists[key] = [];
+  db.playlists[key].push({soundId, minutes: 5});
   saveDB();
-  renderDetail(); switchTab("sounds");
+  refreshSounds();
 }
 
 function removeFromPlaylist(index){
-  const c = client(currentClientId);
-  db.playlists[c.id].splice(index, 1);
+  const key = playlistKey();
+  db.playlists[key].splice(index, 1);
   saveDB();
-  renderDetail(); switchTab("sounds");
+  refreshSounds();
 }
 
 function setPlaylistMinutes(index, value){
-  const c = client(currentClientId);
-  db.playlists[c.id][index].minutes = Math.max(1, Math.min(60, Number(value)||5));
+  const key = playlistKey();
+  db.playlists[key][index].minutes = Math.max(1, Math.min(60, Number(value)||5));
   saveDB();
 }
 
 function clearPlaylist(){
-  const c = client(currentClientId);
-  db.playlists[c.id] = [];
+  const key = playlistKey();
+  db.playlists[key] = [];
   saveDB();
-  renderDetail(); switchTab("sounds");
+  refreshSounds();
 }
 
 let playlistTimer = null;
 
 function playPlaylist(){
-  const c = client(currentClientId);
-  const pl = (db.playlists && db.playlists[c.id]) || [];
+  const key = playlistKey();
+  const pl = (db.playlists && db.playlists[key]) || [];
   if(!pl.length) return;
   if(playlistTimer) clearInterval(playlistTimer);
 
@@ -3908,9 +3999,9 @@ function buildHypotheses(scores, sessionTexts, flags, symptoms){
 const AudioEngine = {
   ctx: null,
   master: null,
-  current: null,          // id играющего звука
-  nodes: [],              // активные узлы для остановки
-  timers: [],             // интервалы
+  current: null,
+  nodes: [],
+  timers: [],
   volume: 0.5,
 
   ensure(){
@@ -3931,9 +4022,10 @@ const AudioEngine = {
     if(this.master) this.master.gain.value = this.volume;
   },
 
+  /* Стерео-буфер шума: pink или brown, с разными каналами для объёма */
   noiseBuffer(type){
     const ctx = this.ctx;
-    const len = ctx.sampleRate * 4;
+    const len = ctx.sampleRate * 5;
     const buf = ctx.createBuffer(2, len, ctx.sampleRate);
     for(let ch=0; ch<2; ch++){
       const data = buf.getChannelData(ch);
@@ -3949,7 +4041,7 @@ const AudioEngine = {
           b5 = -0.7616*b5 - white*0.0168980;
           data[i] = (b0+b1+b2+b3+b4+b5+b6+white*0.5362)*0.11;
           b6 = white*0.115926;
-        }else{ // brown
+        }else{
           last = (last + 0.02*white) / 1.02;
           data[i] = last * 3.5;
         }
@@ -3958,121 +4050,249 @@ const AudioEngine = {
     return buf;
   },
 
-  playNoise(type, opts = {}){
+  /* Слой шума с фильтрами, панорамой и медленным «дыханием» */
+  noiseLayer(type, opts = {}){
     const ctx = this.ctx;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer(type);
     src.loop = true;
+    src.playbackRate.value = opts.rate ?? 1;
+
     const gain = ctx.createGain();
-    gain.gain.value = opts.gain ?? 0.25;
+    gain.gain.value = opts.gain ?? 0.2;
+
     let node = src;
-    if(opts.lowpass){
-      const f = ctx.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.value = opts.lowpass;
-      src.connect(f); node = f;
+    if(opts.highpass){
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass"; hp.frequency.value = opts.highpass;
+      node.connect(hp); node = hp;
+      this.nodes.push(hp);
     }
+    if(opts.lowpass){
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = opts.lowpass;
+      lp.Q.value = opts.q ?? 0.7;
+      node.connect(lp); node = lp;
+      this.nodes.push(lp);
+      // медленное движение фильтра — звук «дышит»
+      if(opts.filterLfo){
+        const lfo = ctx.createOscillator();
+        const lg = ctx.createGain();
+        lfo.frequency.value = opts.filterLfo;
+        lg.gain.value = opts.lowpass * 0.45;
+        lfo.connect(lg); lg.connect(lp.frequency);
+        lfo.start();
+        this.nodes.push(lfo, lg);
+      }
+    }
+
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if(pan){ pan.pan.value = opts.pan ?? 0; node.connect(pan); node = pan; this.nodes.push(pan); }
+
     node.connect(gain);
     gain.connect(this.master);
     src.start();
     this.nodes.push(src, gain);
+
     if(opts.wobble){
-      // медленная волна громкости
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.frequency.value = opts.wobble;
-      lfoGain.gain.value = (opts.gain ?? 0.25) * 0.6;
-      lfo.connect(lfoGain);
-      lfoGain.connect(gain.gain);
-      lfo.start();
-      this.nodes.push(lfo, lfoGain);
+      const lfo2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      lfo2.frequency.value = opts.wobble;
+      g2.gain.value = (opts.gain ?? 0.2) * 0.7;
+      lfo2.connect(g2); g2.connect(gain.gain);
+      lfo2.start();
+      this.nodes.push(lfo2, g2);
     }
+    return gain;
   },
 
+  /* Короткий тон с огибающей */
   tone(freq, dur, opts = {}){
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = opts.type || "sine";
-    osc.frequency.value = freq;
-    const peak = opts.gain ?? 0.18;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    if(opts.sweepTo){
+      osc.frequency.exponentialRampToValueAtTime(opts.sweepTo, ctx.currentTime + dur);
+    }
+    const peak = opts.gain ?? 0.15;
     const now = ctx.currentTime;
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(peak, now + (opts.attack ?? 0.02));
+    gain.gain.exponentialRampToValueAtTime(peak, now + (opts.attack ?? 0.01));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(gain);
+
+    let node = osc;
+    if(opts.pan !== undefined && ctx.createStereoPanner){
+      const p = ctx.createStereoPanner();
+      p.pan.value = opts.pan;
+      osc.connect(p); node = p; this.nodes.push(p);
+    }
+    node.connect(gain);
     gain.connect(this.master);
     osc.start(now);
     osc.stop(now + dur + 0.05);
     this.nodes.push(osc, gain);
   },
 
+  /* Планировщик случайных событий */
+  every(minMs, maxMs, fn){
+    const loop = () => {
+      if(!this.current) return;
+      const delay = minMs + Math.random() * (maxMs - minMs);
+      const t = setTimeout(() => { if(this.current){ fn(); loop(); } }, delay);
+      this.timers.push(t);
+    };
+    loop();
+  },
+
   start(id){
-    if(!this.ensure()) { alert("Звук недоступен в этом приложении"); return false; }
+    if(!this.ensure()){ alert("Звук недоступен в этом приложении"); return false; }
     this.stop();
     this.current = id;
 
     switch(id){
-      case "breath":
-        // мягкий низкий тон с медленной пульсацией
-        this.tone(174, 60, {gain: 0.05, type:"sine", attack: 2});
-        this.playNoise("pink", {gain: 0.03, lowpass: 800});
+      /* ── природа ── */
+      case "forest":
+        this.noiseLayer("pink", {gain: 0.13, lowpass: 2600, highpass: 200, wobble: 0.06, pan: 0.2});
+        this.every(1200, 3800, () => {
+          const base = 1800 + Math.random()*1600;
+          this.tone(base, 0.14, {gain: 0.05, pan: (Math.random()-0.5)*1.4});
+          this.tone(base*1.18, 0.11, {gain: 0.035, pan: (Math.random()-0.5)*1.4});
+        });
         break;
-      case "pink":
-        this.playNoise("pink", {gain: 0.22});
-        break;
-      case "brown":
-        this.playNoise("brown", {gain: 0.28, lowpass: 600});
-        break;
-      case "waves":
-        this.playNoise("brown", {gain: 0.3, lowpass: 900, wobble: 0.07});
-        break;
+
       case "rain":
-        this.playNoise("pink", {gain: 0.26, lowpass: 4000});
-        this.timers.push(setInterval(()=>{
-          if(!this.current) return;
-          this.tone(800 + Math.random()*1400, 0.08, {gain: 0.03, type:"sine"});
-        }, 900));
+        this.noiseLayer("pink", {gain: 0.17, lowpass: 5200, wobble: 0.05, pan: -0.15});
+        this.noiseLayer("pink", {gain: 0.1, lowpass: 1200, pan: 0.3});
+        this.every(280, 1100, () => {
+          this.tone(900 + Math.random()*2200, 0.05,
+            {gain: 0.02 + Math.random()*0.02, pan: (Math.random()-0.5)*1.6});
+        });
         break;
+
+      case "storm":
+        this.noiseLayer("pink", {gain: 0.16, lowpass: 4800, pan: -0.1});
+        this.noiseLayer("brown", {gain: 0.12, lowpass: 500});
+        this.every(7000, 16000, () => {
+          // раскат грома: низкий свул
+          const ctx = this.ctx;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(70, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(32, ctx.currentTime + 2.6);
+          g.gain.setValueAtTime(0.0001, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.4);
+          g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3);
+          osc.connect(g); g.connect(this.master);
+          osc.start(); osc.stop(ctx.currentTime + 3.1);
+          this.nodes.push(osc, g);
+          this.tone(60, 0.5, {gain: 0.12, type:"triangle"});
+        });
+        break;
+
+      case "stream":
+        this.noiseLayer("pink", {gain: 0.16, lowpass: 3400, highpass: 700, pan: 0.1});
+        this.every(160, 700, () => {
+          this.tone(1200 + Math.random()*2200, 0.06,
+            {gain: 0.018 + Math.random()*0.02, sweepTo: 2200 + Math.random()*1800,
+             pan: (Math.random()-0.5)*1.5});
+        });
+        break;
+
+      case "waves":
+        this.noiseLayer("brown", {gain: 0.26, lowpass: 1100, wobble: 0.07, pan: 0});
+        this.noiseLayer("pink", {gain: 0.09, lowpass: 2600, highpass: 400, wobble: 0.05, pan: 0.2});
+        break;
+
+      case "wind":
+        this.noiseLayer("brown", {gain: 0.2, lowpass: 700, filterLfo: 0.05, wobble: 0.11, pan: -0.2});
+        this.noiseLayer("pink", {gain: 0.11, highpass: 900, lowpass: 3000, wobble: 0.09, pan: 0.35});
+        break;
+
+      case "campfire":
+        this.noiseLayer("brown", {gain: 0.18, lowpass: 800, wobble: 0.09});
+        this.every(120, 620, () => {
+          // треск: короткий шумовой щелчок
+          const ctx = this.ctx;
+          const len = Math.floor(ctx.sampleRate * 0.03);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+          const src = ctx.createBufferSource(); src.buffer = buf;
+          const g = ctx.createGain(); g.gain.value = 0.05 + Math.random()*0.12;
+          src.connect(g); g.connect(this.master); src.start();
+          this.nodes.push(src, g);
+        });
+        break;
+
+      case "crickets":
+        this.noiseLayer("pink", {gain: 0.07, lowpass: 900, wobble: 0.03});
+        this.every(420, 1100, () => {
+          const base = 3800 + Math.random()*900;
+          for(let k=0;k<3;k++){
+            setTimeout(()=>{ if(this.current) this.tone(base, 0.035,
+              {gain: 0.03, pan: (Math.random()-0.5)*1.6}); }, k*70);
+          }
+        });
+        break;
+
+      case "birds":
+        this.noiseLayer("pink", {gain: 0.06, lowpass: 2200});
+        this.every(600, 2200, () => {
+          const base = 2200 + Math.random()*1800;
+          this.tone(base, 0.09, {gain: 0.06, sweepTo: base*1.4, pan: (Math.random()-0.5)*1.6});
+          this.tone(base*1.25, 0.07, {gain: 0.04, sweepTo: base*0.9, pan: (Math.random()-0.5)*1.6});
+        });
+        break;
+
+      /* ── тоны ── */
+      case "breath":
+        this.tone(174, 60, {gain: 0.045, attack: 2});
+        this.noiseLayer("pink", {gain: 0.03, lowpass: 800});
+        break;
+
+      case "pink":
+        this.noiseLayer("pink", {gain: 0.2});
+        break;
+
+      case "brown":
+        this.noiseLayer("brown", {gain: 0.24, lowpass: 600});
+        break;
+
       case "bowls": {
         const scale = [196, 220, 261.6, 293.7, 329.6, 392];
         const strike = () => {
           if(!this.current) return;
           const f = scale[Math.floor(Math.random()*scale.length)];
-          this.tone(f, 6, {gain: 0.16, type:"sine", attack: 0.05});
+          this.tone(f, 6, {gain: 0.15, attack: 0.05, pan: (Math.random()-0.5)});
         };
         strike();
-        this.timers.push(setInterval(strike, 5500));
+        this.every(4200, 7200, strike);
         break;
       }
+
       case "metronome":
-        this.timers.push(setInterval(()=>{
-          if(!this.current) return;
-          this.tone(1000, 0.06, {gain: 0.12, type:"square"});
-        }, 1000));
+        this.every(980, 1020, () => this.tone(1000, 0.06, {gain: 0.11, type:"square"}));
         break;
+
       case "pulse":
-        this.timers.push(setInterval(()=>{
-          if(!this.current) return;
-          this.tone(300, 0.12, {gain: 0.16, type:"sine", attack: 0.005});
-        }, 600));
+        this.every(590, 610, () => this.tone(300, 0.12, {gain: 0.15, attack: 0.005}));
         break;
-      case "chime": {
-        const ring = () => {
-          if(!this.current) return;
-          this.tone(1200 + Math.random()*600, 2.2, {gain: 0.1, type:"sine", attack: 0.01});
-        };
-        ring();
-        this.timers.push(setInterval(ring, 4000));
+
+      case "chime":
+        this.every(2600, 5200, () => {
+          this.tone(1200 + Math.random()*800, 2.2, {gain: 0.09, pan: (Math.random()-0.5)});
+        });
         break;
-      }
     }
     return true;
   },
 
   stop(){
     this.current = null;
-    this.timers.forEach(t=>clearInterval(t));
+    this.timers.forEach(t=>{ try{ clearTimeout(t); clearInterval(t); }catch(e){} });
     this.timers = [];
     this.nodes.forEach(n=>{
       try{ if(n.stop) n.stop(); }catch(e){}
@@ -4718,6 +4938,8 @@ function downloadBackup(){
 /* ============================ СОБЫТИЯ ============================ */
 
 $("#btn-new").onclick = () => newClient();
+$("#btn-sounds").onclick = () => openGlobal("sounds");
+$("#btn-books").onclick = () => openGlobal("books");
 $("#btn-master").onclick = () => showMaster();
 $("#btn-report").onclick = () => showReport();
 $("#btn-audit").onclick = () => showAudit();
@@ -4768,6 +4990,10 @@ window.downloadAllMaterials = downloadAllMaterials;
 window.downloadBookFile = downloadBookFile;
 window.printBookNote = printBookNote;
 window.downloadBookNote = downloadBookNote;
+window.openGlobal = openGlobal;
+window.closeGlobal = closeGlobal;
+window.refreshSounds = refreshSounds;
+window.refreshBooks = refreshBooks;
 window.getBookRating = getBookRating;
 window.detectFlagsLive = detectFlagsLive;
 window.printReport = printReport;
