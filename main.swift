@@ -7,15 +7,48 @@ import WebKit
 
 let APP_TITLE = "Психея — кабинет психолога"
 
+/// Принимает из интерфейса файл (base64) и сохраняет его через диалог.
+/// WKWebView не умеет браузерное «скачивание», поэтому пишем сами.
+final class SaveFileHandler: NSObject, WKScriptMessageHandler, WKDownloadDelegate {
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any],
+              let filename = body["filename"] as? String,
+              let b64 = body["data"] as? String,
+              let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else {
+            return
+        }
+        DispatchQueue.main.async {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = filename
+            panel.canCreateDirectories = true
+            panel.isExtensionHidden = false
+            panel.begin { response in
+                guard response == .OK, let url = panel.url else { return }
+                do {
+                    try data.write(to: url)
+                } catch {
+                    let alert = NSAlert()
+                    alert.messageText = "Не удалось сохранить файл"
+                    alert.informativeText = error.localizedDescription
+                    alert.runModal()
+                }
+            }
+        }
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var window: NSWindow!
     var webView: WKWebView!
+    let saveHandler = SaveFileHandler()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
 
         let config = WKWebViewConfiguration()
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        config.userContentController.add(saveHandler, name: "saveFile")
 
         // Разрешаем хранилище для локального файла
         let dataStore = WKWebsiteDataStore.default()
