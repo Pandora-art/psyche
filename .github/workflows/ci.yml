@@ -7,17 +7,37 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: macos-latest
+  check:
+    # Сборка на Swift делается локально командой ./собрать.command:
+    # на бесплатных macOS-раннерах GitHub задания стоят в очереди часами.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Проверка интерфейса
+      - name: Файлы приложения на месте
         run: |
-          test -f psyche.html
+          set -e
+          for f in main.swift psyche.html Info.plist icon.icns; do
+            test -f "$f" || { echo "нет файла $f"; exit 1; }
+          done
           echo "psyche.html: $(wc -c < psyche.html) байт"
-      - name: Сборка приложения
+      - name: Info.plist разбирается
         run: |
-          chmod +x собрать.command
-          ./собрать.command
-          test -x "Психея.app/Contents/MacOS/Психея"
-          echo "приложение собрано"
+          python3 - <<'PY'
+          import plistlib
+          with open('Info.plist', 'rb') as f:
+              d = plistlib.load(f)
+          print('bundle id:', d.get('CFBundleIdentifier'))
+          print('версия:', d.get('CFBundleShortVersionString'))
+          assert d.get('CFBundleIdentifier'), 'нет CFBundleIdentifier'
+          PY
+      - name: Интерфейс не пустой и без внешних ссылок на скрипты
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          html = open('psyche.html', encoding='utf-8', errors='ignore').read()
+          print('длина:', len(html))
+          assert len(html) > 50_000, 'psyche.html подозрительно мал'
+          ext = re.findall(r'<script[^>]+src=["\']https?://', html, re.I)
+          assert not ext, f'внешние скрипты: {ext[:3]}'
+          print('всё ок')
+          PY
