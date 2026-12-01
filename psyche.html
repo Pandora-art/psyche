@@ -1612,26 +1612,59 @@ const MATERIALS = [
   }
 ];
 
+/* ─── Сохранение файлов ───
+   В нативном окне macOS браузерное скачивание не работает, поэтому
+   отдаём файл приложению через messageHandler. В браузере и на Windows
+   используем обычное скачивание. */
+
+function b64FromUnicode(str){
+  return btoa(unescape(encodeURIComponent(str)));
+}
+
+function saveFileNative(filename, base64data){
+  try{
+    const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.saveFile;
+    if(h){
+      h.postMessage({filename: filename, data: base64data});
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+function saveBlob(filename, base64data, mime){
+  try{
+    const bin = atob(base64data);
+    const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], {type: mime || "application/octet-stream"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    return true;
+  }catch(e){
+    alert("Не удалось сохранить файл: " + e.message);
+    return false;
+  }
+}
+
+function saveTextFile(filename, text, mime){
+  if(saveFileNative(filename, b64FromUnicode(text))) return true;
+  return saveBlob(filename, b64FromUnicode(text), mime || "text/html;charset=utf-8");
+}
+
 /* Скачивание встроенного PDF-файла */
 function downloadBookFile(id){
   const f = BOOK_FILES.find(x=>x.id===id);
   if(!f){ alert("Файл не найден"); return; }
-  try{
-    const bin = atob(f.data);
-    const bytes = new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
-    const blob = new Blob([bytes], {type:"application/pdf"});
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = f.filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  const ok = saveFileNative(f.filename, f.data) || saveBlob(f.filename, f.data, "application/pdf");
+  if(ok){
     const c = client(currentClientId);
     if(c) audit("файл выгружен", c.code, f.title);
     saveDB();
-  }catch(e){
-    alert("Не удалось скачать файл: " + e.message);
   }
 }
 
@@ -1673,12 +1706,7 @@ function printAllMaterials(){
 }
 
 function downloadAllMaterials(){
-  const blob = new Blob([buildAllMaterialsDoc()], {type:"text/html;charset=utf-8"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "Рабочая-тетрадь-" + today() + ".html";
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  saveTextFile("Рабочая-тетрадь-" + today() + ".html", buildAllMaterialsDoc());
   const c = client(currentClientId);
   if(c) audit("материал выгружен", c.code, "Рабочая тетрадь");
   saveDB();
@@ -1689,12 +1717,7 @@ function downloadMaterial(id){
   const m = MATERIALS.find(x=>x.id===id);
   if(!m) return;
   const html = buildMaterialDoc(m);
-  const blob = new Blob([html], {type: "text/html;charset=utf-8"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = m.title.replace(/[\\/:*?"<>|]/g, "-") + ".html";
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  saveTextFile(m.title.replace(/[\\/:*?"<>|]/g, "-") + ".html", html);
   const c = client(currentClientId);
   if(c) audit("материал выгружен", c.code, m.title);
   saveDB();
@@ -2010,12 +2033,7 @@ function downloadBookNote(bookId){
   const doc = buildBookNoteDoc(bookId);
   if(!doc) return;
   const b = BOOK_LIBRARY.find(x=>x.id===bookId);
-  const blob = new Blob([doc], {type:"text/html;charset=utf-8"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "Конспект-" + b.title.replace(/[\\/:*?"<>|]/g, "-") + ".html";
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  saveTextFile("Конспект-" + b.title.replace(/[\\/:*?"<>|]/g, "-") + ".html", doc);
   const c = client(currentClientId);
   if(c) audit("конспект выгружен", c.code, b.title);
   saveDB();

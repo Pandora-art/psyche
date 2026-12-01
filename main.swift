@@ -9,7 +9,7 @@ let APP_TITLE = "Психея — кабинет психолога"
 
 /// Принимает из интерфейса файл (base64) и сохраняет его через диалог.
 /// WKWebView не умеет браузерное «скачивание», поэтому пишем сами.
-final class SaveFileHandler: NSObject, WKScriptMessageHandler, WKDownloadDelegate {
+final class SaveFileHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any],
