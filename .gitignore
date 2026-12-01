@@ -1,0 +1,7 @@
+Психея.app/
+Psyche
+build/
+dist/
+.DS_Store
+*.dmg
+*.zip
