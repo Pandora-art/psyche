@@ -1651,6 +1651,23 @@ function saveBlob(filename, base64data, mime){
   }
 }
 
+function selfTestSave(){
+  const text = "Проверка сохранения файлов в программе «Психея». Если вы видите этот файл — всё работает.";
+  try{
+    const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.saveFile;
+    if(h){
+      h.postMessage({
+        filename: "Психея-проверка-сохранения.txt",
+        data: b64FromUnicode(text),
+        autosave: true
+      });
+      return;
+    }
+    alert("Проверка доступна только в приложении для macOS");
+  }catch(e){ alert("Ошибка: " + e.message); }
+}
+window.__selfTestSave = selfTestSave;
+
 function saveTextFile(filename, text, mime){
   if(saveFileNative(filename, b64FromUnicode(text))) return true;
   return saveBlob(filename, b64FromUnicode(text), mime || "text/html;charset=utf-8");

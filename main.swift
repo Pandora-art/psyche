@@ -18,6 +18,29 @@ final class SaveFileHandler: NSObject, WKScriptMessageHandler {
               let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else {
             return
         }
+        // Самопроверка: писать сразу в «Загрузки», без диалога
+        if let autosave = body["autosave"] as? Bool, autosave {
+            DispatchQueue.main.async {
+                let dir = FileManager.default.urls(for: .downloadsDirectory,
+                                                   in: .userDomainMask).first
+                let url = (dir ?? FileManager.default.homeDirectoryForCurrentUser)
+                    .appendingPathComponent(filename)
+                do {
+                    try data.write(to: url)
+                    let alert = NSAlert()
+                    alert.messageText = "Сохранение работает"
+                    alert.informativeText = "Файл записан:\n" + url.path
+                    alert.runModal()
+                } catch {
+                    let alert = NSAlert()
+                    alert.messageText = "Сохранение не работает"
+                    alert.informativeText = error.localizedDescription
+                    alert.runModal()
+                }
+            }
+            return
+        }
+
         DispatchQueue.main.async {
             let panel = NSSavePanel()
             panel.nameFieldStringValue = filename
@@ -175,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let viewItem = NSMenuItem()
         let viewMenu = NSMenu(title: "Вид")
         viewMenu.addItem(withTitle: "Обновить", action: #selector(reload), keyEquivalent: "r")
+        viewMenu.addItem(withTitle: "Проверить сохранение файлов", action: #selector(selfTestSave), keyEquivalent: "")
         viewMenu.addItem(NSMenuItem.separator())
         viewMenu.addItem(withTitle: "Увеличить", action: #selector(zoomIn), keyEquivalent: "+")
         viewMenu.addItem(withTitle: "Уменьшить", action: #selector(zoomOut), keyEquivalent: "-")
@@ -193,6 +217,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         alert.informativeText = "Версия 1.0.0\n\nЛокальное приложение для ведения практики.\nРаботает офлайн, данные хранятся на этом компьютере.\n\nПрограмма не ставит диагноз и не назначает лечение."
         alert.addButton(withTitle: "OK")
         alert.runModal()
+    }
+
+    @objc func selfTestSave() {
+        webView.evaluateJavaScript("window.__selfTestSave && window.__selfTestSave()") { _, err in
+            if let err = err {
+                let alert = NSAlert()
+                alert.messageText = "Самопроверка не запустилась"
+                alert.informativeText = err.localizedDescription
+                alert.runModal()
+            }
+        }
     }
 
     @objc func reload() { webView.reload() }
