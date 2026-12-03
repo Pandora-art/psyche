@@ -8,3 +8,9 @@ dist/
 *.exe
 *.7z
 files/*.pdf
+
+# Артефакты сборок и локальные бэкапы
+backups/
+release/
+*.dmg
+*.zip

@@ -4423,27 +4423,45 @@ function methodsRanked(c){
   for(const m of METHODS){
     let score = 0;
     const reasons = [];
+    const confirmedNames = [];
+    const probableNames = [];
+    const symptomNames = [];
     let rejectedHit = false;
 
     for(const target of m.targets){
+      const hh = HYPOTHESES.find(x=>x.id===target);
+      const human = hh ? hh.title.toLowerCase() : target;
+
       if(confirmedIds.includes(target)){
         score += 38;
-        const hh = HYPOTHESES.find(x=>x.id===target);
-        reasons.push("подтверждена гипотеза: " + (hh ? hh.title : target));
+        if(!confirmedNames.includes(human)) confirmedNames.push(human);
       } else if(autoMap[target]){
         const conf = autoMap[target];
-        if(conf === "высокая")      { score += 26; reasons.push("вероятна: " + target); }
-        else if(conf === "умеренная"){ score += 16; }
-        else                          { score += 8; }
+        if(conf === "высокая")             score += 26;
+        else if(conf === "умеренная")      score += 16;
+        else                                score += 8;
+        if(conf !== "низкая" && !probableNames.includes(human)) probableNames.push(human);
       }
+
       if(rejected.has(target)) rejectedHit = true;
+
       if(symCounts[target]){
         score += Math.min(4, symCounts[target] * 2);
-        const hh2 = HYPOTHESES.find(x=>x.id===target);
-        if(hh2 && !reasons.some(r=>r.includes(hh2.title))){
-          reasons.push("отмечены симптомы: " + hh2.title.toLowerCase());
-        }
+        if(!symptomNames.includes(human)) symptomNames.push(human);
       }
+    }
+
+    // Собираем причины без повторов: подтверждённое важнее вероятного
+    if(confirmedNames.length){
+      reasons.push("подтверждено: " + confirmedNames.join(", "));
+    }
+    const onlyProbable = probableNames.filter(n=>!confirmedNames.includes(n));
+    if(onlyProbable.length){
+      reasons.push("вероятно: " + onlyProbable.slice(0, 3).join(", "));
+    }
+    const onlySymptoms = symptomNames.filter(n=>!confirmedNames.includes(n) && !onlyProbable.includes(n));
+    if(onlySymptoms.length){
+      reasons.push("по отмеченным симптомам: " + onlySymptoms.slice(0, 3).join(", "));
     }
 
     score += (EVIDENCE_BONUS[m.evidence] || 0);
