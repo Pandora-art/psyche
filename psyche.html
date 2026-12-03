@@ -1651,6 +1651,71 @@ function saveBlob(filename, base64data, mime){
   }
 }
 
+async function selfTestScales(){
+  const report = (msg) => {
+    document.title = "SHKALY: " + msg;
+    try{
+      const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.saveFile;
+      if(h){
+        h.postMessage({filename: "Психея-проверка-шкал.txt",
+          data: b64FromUnicode("Проверка шкал: " + msg), autosave: true});
+      }
+    }catch(e){}
+  };
+  try{
+    // временный клиент, чтобы не засорять настоящие карточки
+    const tmpCode = "__selftest__" + Date.now();
+    const nc = {id: uid(), code: tmpCode, fullName: "", status: "активен",
+      createdAt: nowStr(), symptoms: [], consentSigned: 1, consentDate: today()};
+    db.clients.push(nc);
+    currentClientId = nc.id;
+    await saveDB();
+
+    const before = db.assessments.filter(a=>a.clientId===nc.id && a.scaleId==="pcl5").length;
+
+    // проходим PCL-5 через тот же код, что и кнопка «Пройти»
+    runScale("pcl5");
+    await new Promise(r=>setTimeout(r, 400));
+    const sc = getScale("pcl5");
+    let filled = 0;
+    for(let i=0;i<sc.items.length;i++){
+      const el = document.querySelector('input[name="q'+i+'"][value="3"]');
+      if(el){ el.checked = true; filled++; }
+    }
+    await saveScale("pcl5");
+    await new Promise(r=>setTimeout(r, 700));
+
+    const recs = db.assessments.filter(a=>a.clientId===nc.id && a.scaleId==="pcl5");
+    const last = recs[recs.length-1];
+
+    // проверяем, что данные доехали до хранилища: перечитываем базу
+    let persisted = -1;
+    try{
+      const raw = await dbGet("db");
+      const tmp = await decryptJSON(raw, NO_PASSWORD_KEY);
+      persisted = tmp.assessments.filter(a=>a.clientId===nc.id && a.scaleId==="pcl5").length;
+    }catch(e){ persisted = -2; }
+
+    // убираем следы теста
+    db.assessments = db.assessments.filter(a=>a.clientId!==nc.id);
+    db.clients = db.clients.filter(x=>x.id!==nc.id);
+    db.sessions = db.sessions.filter(x=>x.clientId!==nc.id);
+    db.hypotheses = db.hypotheses.filter(x=>x.clientId!==nc.id);
+    currentClientId = null;
+    await saveDB();
+    if(document.querySelector('.modal-backdrop.open')) closeModal();
+    renderClients(); renderDetail();
+
+    report("вопросов=" + filled + " записей=" + recs.length +
+           " балл=" + (last ? last.raw : "-") +
+           " в хранилище=" + persisted +
+           " " + ((recs.length > 0 && persisted > 0) ? "СОХРАНЯЕТСЯ" : "ОШИБКА"));
+  }catch(e){
+    report("ОШИБКА " + e.message);
+  }
+}
+window.__selfTestScales = selfTestScales;
+
 function selfTestSave(){
   const text = "Проверка сохранения файлов в программе «Психея». Если вы видите этот файл — всё работает.";
   try{

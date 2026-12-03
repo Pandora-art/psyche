@@ -199,6 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let viewMenu = NSMenu(title: "Вид")
         viewMenu.addItem(withTitle: "Обновить", action: #selector(reload), keyEquivalent: "r")
         viewMenu.addItem(withTitle: "Проверить сохранение файлов", action: #selector(selfTestSave), keyEquivalent: "")
+        viewMenu.addItem(withTitle: "Проверить сохранение шкал", action: #selector(selfTestScales), keyEquivalent: "")
         viewMenu.addItem(NSMenuItem.separator())
         viewMenu.addItem(withTitle: "Увеличить", action: #selector(zoomIn), keyEquivalent: "+")
         viewMenu.addItem(withTitle: "Уменьшить", action: #selector(zoomOut), keyEquivalent: "-")
@@ -217,6 +218,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         alert.informativeText = "Версия 1.0.0\n\nЛокальное приложение для ведения практики.\nРаботает офлайн, данные хранятся на этом компьютере.\n\nПрограмма не ставит диагноз и не назначает лечение."
         alert.addButton(withTitle: "OK")
         alert.runModal()
+    }
+
+    @objc func selfTestScales() {
+        webView.evaluateJavaScript("window.__selfTestScales && window.__selfTestScales()") { _, err in
+            if let err = err {
+                let alert = NSAlert()
+                alert.messageText = "Самопроверка шкал не запустилась"
+                alert.informativeText = err.localizedDescription
+                alert.runModal()
+            }
+        }
     }
 
     @objc func selfTestSave() {
