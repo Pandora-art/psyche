@@ -41,3 +41,26 @@ jobs:
           assert not ext, f'внешние скрипты: {ext[:3]}'
           print('всё ок')
           PY
+      - name: JavaScript и ресурсы Windows
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess, tempfile
+          root = pathlib.Path('.')
+          html = (root / 'psyche.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html, re.I)
+          assert scripts, 'в psyche.html нет встроенного скрипта'
+          with tempfile.NamedTemporaryFile('w', suffix='.js', encoding='utf-8') as f:
+              f.write(scripts[0])
+              f.flush()
+              subprocess.run(['node', '--check', f.name], check=True)
+
+          package = json.loads((root / 'windows/package.json').read_text(encoding='utf-8'))
+          resources = package.get('build', {}).get('extraResources', [])
+          assert any(
+              resource.get('from') == '../psyche.html' and resource.get('to') == 'psyche.html'
+              for resource in resources
+          ), 'Windows build must bundle psyche.html as a resource'
+          assert (root / 'psyche.html').is_file()
+          PY
+          node --check windows/main.js
+          node --test tests/persistence.test.cjs

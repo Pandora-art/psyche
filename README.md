@@ -56,6 +56,14 @@
 В папке `windows/` — оболочка на Electron: `main.js` (окно), `package.json`,
 скрипты сборки. Интерфейс внутрь кладётся тот же — `psyche.html`.
 
+## Проверки
+
+Проверка шифрования и сохранения базы (Node.js):
+
+```bash
+node --test tests/persistence.test.cjs
+```
+
 ## Структура
 
 ```

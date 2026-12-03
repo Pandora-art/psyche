@@ -1681,7 +1681,7 @@ function downloadBookFile(id){
   if(ok){
     const c = client(currentClientId);
     if(c) audit("файл выгружен", c.code, f.title);
-    saveDB();
+    saveDB().catch(reportSaveError);
   }
 }
 
@@ -1726,7 +1726,7 @@ function downloadAllMaterials(){
   saveTextFile("Рабочая-тетрадь-" + today() + ".html", buildAllMaterialsDoc());
   const c = client(currentClientId);
   if(c) audit("материал выгружен", c.code, "Рабочая тетрадь");
-  saveDB();
+  saveDB().catch(reportSaveError);
 }
 
 /* Скачивание материала отдельным файлом */
@@ -1737,7 +1737,7 @@ function downloadMaterial(id){
   saveTextFile(m.title.replace(/[\\/:*?"<>|]/g, "-") + ".html", html);
   const c = client(currentClientId);
   if(c) audit("материал выгружен", c.code, m.title);
-  saveDB();
+  saveDB().catch(reportSaveError);
 }
 
 function buildMaterialDoc(m){
@@ -2053,7 +2053,7 @@ function downloadBookNote(bookId){
   saveTextFile("Конспект-" + b.title.replace(/[\\/:*?"<>|]/g, "-") + ".html", doc);
   const c = client(currentClientId);
   if(c) audit("конспект выгружен", c.code, b.title);
-  saveDB();
+  saveDB().catch(reportSaveError);
 }
 
 /* Рекомендация литературы под состояние клиента */
@@ -2087,7 +2087,7 @@ function rateBook(bookId, value){
   db.bookRatings[c.id][bookId] = Number(value);
   const b = BOOK_LIBRARY.find(x=>x.id===bookId);
   audit("оценка книги", c.code, (b?b.title:bookId) + " → " + value);
-  saveDB();
+  saveDB().catch(reportSaveError);
 }
 
 function getBookRating(bookId){
@@ -2624,6 +2624,7 @@ const ITER_FALLBACK = 20000;  // чистый JS (медленный, поэто
    PBKDF2 на чистом JS при каждом сохранении — база «не создавалась»,
    потому что висла десятки секунд. */
 let _cachedKey = null;
+let _cachedWebKey = null;
 
 function _fallbackKeys(password, salt){
   const saltHex = Array.from(salt).join(",");
@@ -2653,8 +2654,23 @@ async function encryptJSON(obj, password, fixedSalt){
 }
 
 async function _deriveKeyWC(password, salt){
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:ITER, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+  const saltHex = Array.from(salt).join(",");
+  if(_cachedWebKey && _cachedWebKey.password === password && _cachedWebKey.saltHex === saltHex){
+    return _cachedWebKey.key;
+  }
+  const cached = {password, saltHex};
+  cached.key = (async()=>{
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:ITER, hash:"SHA-256"}, base,
+      {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+  })();
+  _cachedWebKey = cached;
+  try{
+    return await cached.key;
+  }catch(e){
+    if(_cachedWebKey === cached) _cachedWebKey = null;
+    throw e;
+  }
 }
 
 async function decryptJSON(bundle, password){
@@ -2700,45 +2716,51 @@ function openDB(){
 
 async function dbPut(key, val){
   if(_hasIndexedDB()){
-    try{
-      const db = await openDB();
-      return new Promise((res, rej) => {
-        const tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).put(val, key);
-        tx.oncomplete = () => { db.close(); res(); };
-        tx.onerror = () => rej(tx.error);
-      });
-    }catch(e){ /* переходим на localStorage */ }
+    const database = await openDB();
+    return new Promise((res, rej) => {
+      const tx = database.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(val, key);
+      tx.oncomplete = () => { database.close(); res(); };
+      tx.onerror = () => { database.close(); rej(tx.error); };
+      tx.onabort = () => {
+        database.close();
+        rej(tx.error || new Error("Транзакция IndexedDB отменена."));
+      };
+    });
   }
   // запасное хранилище
   localStorage.setItem(LS_KEY + ":" + key, JSON.stringify(val));
 }
 async function dbGet(key){
   if(_hasIndexedDB()){
-    try{
-      const db = await openDB();
-      return new Promise((res, rej) => {
-        const tx = db.transaction(STORE, "readonly");
-        const rq = tx.objectStore(STORE).get(key);
-        rq.onsuccess = () => { db.close(); res(rq.result); };
-        rq.onerror = () => rej(rq.error);
-      });
-    }catch(e){ /* переходим на localStorage */ }
+    const database = await openDB();
+    return new Promise((res, rej) => {
+      const tx = database.transaction(STORE, "readonly");
+      const rq = tx.objectStore(STORE).get(key);
+      rq.onsuccess = () => { database.close(); res(rq.result); };
+      rq.onerror = () => { database.close(); rej(rq.error); };
+      tx.onabort = () => {
+        database.close();
+        rej(tx.error || new Error("Транзакция IndexedDB отменена."));
+      };
+    });
   }
   const raw = localStorage.getItem(LS_KEY + ":" + key);
   return raw ? JSON.parse(raw) : undefined;
 }
 async function dbDelete(key){
   if(_hasIndexedDB()){
-    try{
-      const db = await openDB();
-      return new Promise((res, rej) => {
-        const tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).delete(key);
-        tx.oncomplete = () => { db.close(); res(); };
-        tx.onerror = () => rej(tx.error);
-      });
-    }catch(e){}
+    const database = await openDB();
+    return new Promise((res, rej) => {
+      const tx = database.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(key);
+      tx.oncomplete = () => { database.close(); res(); };
+      tx.onerror = () => { database.close(); rej(tx.error); };
+      tx.onabort = () => {
+        database.close();
+        rej(tx.error || new Error("Транзакция IndexedDB отменена."));
+      };
+    });
   }
   localStorage.removeItem(LS_KEY + ":" + key);
 }
@@ -2766,15 +2788,29 @@ function assessmentsOf(cid){ return db.assessments.filter(a=>a.clientId===cid).s
 function hypothesesOf(cid){ return db.hypotheses.filter(h=>h.clientId===cid); }
 
 function audit(action, obj="", details=""){
-  db.audit.unshift({at: nowStr(), action, obj, details});
+  const entry = {at: nowStr(), action, obj, details};
+  db.audit.unshift(entry);
   if(db.audit.length > 500) db.audit.length = 500;
+  return entry;
 }
 
 async function saveDB(){
-  // Вход без пароля: используем постоянный технический ключ, чтобы данные
-  // на диске не лежали открытым текстом. Пользователь пароль не вводит.
-  const bundle = await encryptJSON(db, NO_PASSWORD_KEY, db.salt);
-  await dbPut("db", bundle);
+  const snapshot = JSON.parse(JSON.stringify(db));
+  const write = saveQueue.catch(()=>{}).then(async()=>{
+    // Вход без пароля: используем постоянный технический ключ, чтобы данные
+    // на диске не лежали открытым текстом. Пользователь пароль не вводит.
+    const bundle = await encryptJSON(snapshot, NO_PASSWORD_KEY, snapshot.salt);
+    await dbPut("db", bundle);
+  });
+  saveQueue = write;
+  return write;
+}
+let saveQueue = Promise.resolve();
+
+function reportSaveError(error){
+  console.error("Не удалось сохранить базу:", error);
+  alert("Не удалось сохранить данные. Проверьте свободное место и разрешения хранилища. " +
+    (error && error.message ? error.message : ""));
 }
 
 /* ============================ ВХОД БЕЗ ПАРОЛЯ ============================ */
@@ -2787,65 +2823,41 @@ async function showLock(){
   $("#lock").hidden = false;
   const body = $("#lock-body");
 
-  // Диагностика хранилища
-  let storageOk = false;
-  try{
-    if(typeof localStorage !== "undefined"){
-      localStorage.setItem("psyche-test","1");
-      localStorage.removeItem("psyche-test");
-      storageOk = true;
-    }
-  }catch(e){ storageOk = false; }
-
-  if(!storageOk){
-    body.innerHTML = `
-      <div class="hint" style="color:var(--warn); font-size:14px; line-height:1.5;">
-        Браузер запрещает сохранение данных на этом устройстве.
-        <br><br>Попробуйте:
-        <br>1. Открыть файл в другом браузере (Chrome, Safari, Edge).
-        <br>2. Отключить приватный режим (Инкогнито).
-        <br>3. Разрешить сайтам сохранять данные.
-      </div>`;
-    return;
-  }
-
   // Показываем короткий экран загрузки и сразу входим
   body.innerHTML = `
     <div style="text-align:center; padding:20px 0;">
       <div style="font-size:15px; color:var(--muted);">Открываем базу…</div>
     </div>`;
 
-  let existing = null;
   try{
-    existing = await dbGet("db");
-  }catch(e){ existing = null; }
-
-  if(existing){
-    try{
+    const existing = await dbGet("db");
+    if(existing){
       db = await decryptJSON(existing, NO_PASSWORD_KEY);
-      if(!db || !Array.isArray(db.clients)) throw new Error("bad");
-    }catch(e){
-      // База от старой версии (с паролем) или повреждена — начинаем заново,
-      // сохранив старую копию в localStorage на случай восстановления.
-      try{ localStorage.setItem("psyche-old-backup", JSON.stringify(existing)); }catch(_){}
+      if(!db || !Array.isArray(db.clients)) throw new Error("Структура базы повреждена.");
+    }else{
       db = newDB();
-      await saveDB();
     }
-  }else{
-    db = newDB();
-    await saveDB();
+    await enterApp();
+  }catch(e){
+    console.error("Не удалось открыть базу:", e);
+    $("#app").hidden = true;
+    $("#lock").hidden = false;
+    body.innerHTML = `
+      <div class="hint" style="color:var(--warn); font-size:14px; line-height:1.5;">
+        Не удалось открыть или сохранить базу. Существующие данные не были заменены.
+        Проверьте разрешения хранилища и не очищайте данные приложения.
+        <br><br>${esc(e && e.message ? e.message : "Неизвестная ошибка")}
+      </div>`;
   }
-
-  enterApp();
 }
 
-function enterApp(){
+async function enterApp(){
+  audit("вход", "", "");
+  await saveDB();
   $("#lock").hidden = true;
   $("#app").hidden = false;
-  audit("вход", "", "");
   renderClients();
   renderDetail();
-  saveDB();
 }
 
 /* ============================ РЕНДЕР: КЛИЕНТЫ ============================ */
@@ -3209,10 +3221,19 @@ function runVisualTest(id){
 
 async function saveVisualTest(scaleId, raw, label, level, answers){
   const c = client(currentClientId);
-  db.assessments.push({id:uid(), clientId:c.id, scaleId, date: today(),
-    answers: answers || [], raw, label, level, critical: []});
-  audit("тест", c.code, `${testTitle(scaleId)}: ${raw}`);
-  await saveDB();
+  const assessment = {id:uid(), clientId:c.id, scaleId, date: today(),
+    answers: answers || [], raw, label, level, critical: []};
+  db.assessments.push(assessment);
+  const entry = audit("тест", c.code, `${testTitle(scaleId)}: ${raw}`);
+  try{
+    await saveDB();
+    return true;
+  }catch(e){
+    db.assessments = db.assessments.filter(item=>item!==assessment);
+    db.audit = db.audit.filter(item=>item!==entry);
+    reportSaveError(e);
+    return false;
+  }
 }
 
 /* ── 1. Таблицы Шульте ── */
@@ -3252,8 +3273,8 @@ function runSchulte(){
           else if(sec < 45){ label = "Хорошая устойчивость внимания"; level = "ok"; }
           else if(sec < 60){ label = "Средняя устойчивость, возможна истощаемость"; level = "moderate"; }
           else { label = "Низкая устойчивость внимания — нужно уточнение"; level = "high"; }
-          await saveVisualTest("schulte", Number(sec), label, level,
-            {seconds: sec, errors});
+          if(!await saveVisualTest("schulte", Number(sec), label, level,
+            {seconds: sec, errors})) return;
           openModal(`<h2>Таблицы Шульте — результат</h2>
             <div style="font-size:26px; font-weight:700; margin:14px 0;">${sec} с</div>
             <div class="result-pill pill-${level}">${label}</div>
@@ -3317,7 +3338,7 @@ function runLucher(){
     if(last === "black" || last === "grey"){
       label += ". Отвергается тревога или усталость";
     }
-    await saveVisualTest("lucher", 0, label, level, {order});
+    if(!await saveVisualTest("lucher", 0, label, level, {order})) return;
     openModal(`<h2>Тест Люшера — результат</h2>
       <div style="font-size:13px; color:var(--muted); margin:10px 0;">Порядок выбора:</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
@@ -3395,8 +3416,8 @@ function runCorrection(){
     else if(percent >= 70){ label = "Хорошая концентрация"; level = "ok"; }
     else if(percent >= 50){ label = "Средняя концентрация, возможна истощаемость"; level = "moderate"; }
     else { label = "Низкая концентрация — нужно уточнение"; level = "high"; }
-    await saveVisualTest("correction", percent, label, level,
-      {correct, wrong, total, seconds: 60});
+    if(!await saveVisualTest("correction", percent, label, level,
+      {correct, wrong, total, seconds: 60})) return;
     openModal(`<h2>Корректурная проба — результат</h2>
       <div style="font-size:26px; font-weight:700; margin:14px 0;">${percent}%</div>
       <div class="result-pill pill-${level}">${label}</div>
@@ -3458,7 +3479,7 @@ function runEmotions(){
     if(percent >= 87){ label = "Хорошее распознавание эмоций"; level = "ok"; }
     else if(percent >= 62){ label = "Умеренное распознавание"; level = "moderate"; }
     else { label = "Сниженное распознавание эмоций — стоит уточнить"; level = "high"; }
-    await saveVisualTest("emotions", percent, label, level, {correct, total: faces.length});
+    if(!await saveVisualTest("emotions", percent, label, level, {correct, total: faces.length})) return;
     openModal(`<h2>Узнавание эмоций — результат</h2>
       <div style="font-size:26px; font-weight:700; margin:14px 0;">${percent}%</div>
       <div class="result-pill pill-${level}">${label}</div>
@@ -3513,7 +3534,7 @@ function runWords10(){
     else if(best >= 6){ label = "Норма"; level = "ok"; }
     else if(best >= 4){ label = "Сниженная память — нужно уточнение"; level = "moderate"; }
     else { label = "Выраженное снижение — нужна оценка"; level = "high"; }
-    await saveVisualTest("words10", best, label, level, {results});
+    if(!await saveVisualTest("words10", best, label, level, {results})) return;
     openModal(`<h2>10 слов — результат</h2>
       <div style="font-size:26px; font-weight:700; margin:14px 0;">${best} из 10</div>
       <div class="result-pill pill-${level}">${label}</div>
@@ -3643,8 +3664,14 @@ async function markAllMethodSteps(methodId, value){
   steps.forEach((_,i)=>{ map[i] = value; });
   db.progress[c.id][methodId] = map;
   const m = METHODS.find(x=>x.id===methodId);
-  audit(value ? "метод выполнен" : "метод сброшен", c.code, m.name);
-  await saveDB();
+  const entry = audit(value ? "метод выполнен" : "метод сброшен", c.code, m.name);
+  try{
+    await saveDB();
+  }catch(e){
+    db.audit = db.audit.filter(item=>item!==entry);
+    reportSaveError(e);
+    return;
+  }
   renderDetail(); switchTab("methods");
   const box = document.getElementById("plan-" + methodId);
   if(box){ box.style.display = "block"; toggleMethodPlan(methodId); }
@@ -3809,27 +3836,27 @@ function addToPlaylist(soundId){
   const key = playlistKey();
   if(!db.playlists[key]) db.playlists[key] = [];
   db.playlists[key].push({soundId, minutes: 5});
-  saveDB();
+  saveDB().catch(reportSaveError);
   refreshSounds();
 }
 
 function removeFromPlaylist(index){
   const key = playlistKey();
   db.playlists[key].splice(index, 1);
-  saveDB();
+  saveDB().catch(reportSaveError);
   refreshSounds();
 }
 
 function setPlaylistMinutes(index, value){
   const key = playlistKey();
   db.playlists[key][index].minutes = Math.max(1, Math.min(60, Number(value)||5));
-  saveDB();
+  saveDB().catch(reportSaveError);
 }
 
 function clearPlaylist(){
   const key = playlistKey();
   db.playlists[key] = [];
-  saveDB();
+  saveDB().catch(reportSaveError);
   refreshSounds();
 }
 
@@ -4490,6 +4517,7 @@ function newClient(){ editClient(null); }
 
 function editClient(id){
   const c = id ? client(id) : null;
+  window._editingClientId = c?.id || null;
   openModal(`
     <h2>${c?'Карточка клиента':'Новый клиент'}</h2>
     <label>Псевдоним (код) *</label>
@@ -4592,7 +4620,7 @@ function editCurrentClient(){
 async function saveClient(id){
   try{
     // id может прийти пустой строкой из onclick — нормализуем
-    const editId = (id && String(id).trim()) ? String(id).trim() : null;
+    const editId = (id && String(id).trim()) ? String(id).trim() : window._editingClientId;
     const data = {
       code: $("#f-code").value.trim(),
       fullName: $("#f-name").value.trim(),
@@ -4614,9 +4642,11 @@ async function saveClient(id){
       const nc = {id: uid(), status: "активен", createdAt: nowStr(), ...data};
       db.clients.push(nc);
       currentClientId = nc.id;
+      window._editingClientId = nc.id;
       audit("создание клиента", data.code);
     }
     await saveDB();
+    window._editingClientId = null;
     closeModal();
     renderClients();
     renderDetail();
@@ -4630,14 +4660,32 @@ async function deleteClient(){
   const c = client(currentClientId);
   if(!c) return;
   if(!confirm(`Удалить карточку ${c.code} вместе со всеми сессиями и шкалами? Действие необратимо.`)) return;
+  const previous = {
+    clients: db.clients,
+    sessions: db.sessions,
+    assessments: db.assessments,
+    hypotheses: db.hypotheses,
+    currentClientId
+  };
   db.clients = db.clients.filter(x=>x.id!==c.id);
   db.sessions = db.sessions.filter(s=>s.clientId!==c.id);
   db.assessments = db.assessments.filter(a=>a.clientId!==c.id);
   db.hypotheses = db.hypotheses.filter(h=>h.clientId!==c.id);
   currentClientId = null;
-  audit("удаление клиента", c.code);
-  await saveDB();
-  renderClients(); renderDetail();
+  const entry = audit("удаление клиента", c.code);
+  try{
+    await saveDB();
+    renderClients(); renderDetail();
+  }catch(e){
+    db.clients = previous.clients;
+    db.sessions = previous.sessions;
+    db.assessments = previous.assessments;
+    db.hypotheses = previous.hypotheses;
+    currentClientId = previous.currentClientId;
+    db.audit = db.audit.filter(item=>item!==entry);
+    reportSaveError(e);
+    renderClients(); renderDetail();
+  }
 }
 
 function newSession(){
@@ -4671,16 +4719,25 @@ function detectFlagsLive(){
 
 async function saveSession(){
   const c = client(currentClientId);
+  if(!c){ alert("Сначала выберите клиента."); return; }
   const content = $("#s-content").value.trim();
   const flags = detectRedFlags(content);
   const number = sessionsOf(c.id).length + 1;
-  db.sessions.push({
+  const session = {
     id: uid(), clientId: c.id, number, date: $("#s-date").value,
     topic: $("#s-topic").value.trim(), content, homeTask: $("#s-home").value.trim(),
     redFlags: flags, createdAt: nowStr()
-  });
-  audit("сессия", c.code, `№${number} от ${$("#s-date").value}`);
-  await saveDB();
+  };
+  db.sessions.push(session);
+  const entry = audit("сессия", c.code, `№${number} от ${$("#s-date").value}`);
+  try{
+    await saveDB();
+  }catch(e){
+    db.sessions = db.sessions.filter(item=>item!==session);
+    db.audit = db.audit.filter(item=>item!==entry);
+    reportSaveError(e);
+    return;
+  }
   closeModal();
   if(flags.length) showCrisis(flags);
   renderDetail();
@@ -4749,10 +4806,18 @@ async function saveScale(scaleId){
   }
   const result = scoreScale(scale, answers);
   const c = client(currentClientId);
-  db.assessments.push({id:uid(), clientId:c.id, scaleId, date: today(), answers,
-    raw:result.raw, label:result.label, level:result.level, critical:result.critical});
-  audit("шкала", c.code, `${scale.name} = ${result.display}`);
-  await saveDB();
+  const assessment = {id:uid(), clientId:c.id, scaleId, date: today(), answers,
+    raw:result.raw, label:result.label, level:result.level, critical:result.critical};
+  db.assessments.push(assessment);
+  const entry = audit("шкала", c.code, `${scale.name} = ${result.display}`);
+  try{
+    await saveDB();
+  }catch(e){
+    db.assessments = db.assessments.filter(item=>item!==assessment);
+    db.audit = db.audit.filter(item=>item!==entry);
+    reportSaveError(e);
+    return;
+  }
   closeModal();
   if(result.critical.length || scale.isCrisis){
     if(result.raw > 0) showCrisis(["suicidality"]);
@@ -4917,11 +4982,11 @@ function showAudit(){
 
 async function showBackup(){
   openModal(`<h2>Резервная копия</h2>
-    <p style="font-size:14px;">База хранится в браузере на этом устройстве. Чтобы не потерять данные —
-    регулярно делайте резервную копию файлом и храните его отдельно от пароля.</p>
+    <p style="font-size:14px;">База хранится на этом устройстве. Регулярно сохраняйте резервную копию
+    и храните файл отдельно от компьютера.</p>
     <div class="card" style="margin-top:12px;">
       <h3>Скачать копию (зашифрована)</h3>
-      <p style="font-size:13px; color:var(--muted);">Файл содержит базу в зашифрованном виде. Открыть можно только зная пароль.</p>
+      <p style="font-size:13px; color:var(--muted);">Файл зашифрован. Восстановить его можно через это приложение.</p>
       <button class="btn-primary" onclick="downloadBackup()">Скачать .psyche</button>
     </div>
     <div class="card">
@@ -4956,17 +5021,21 @@ async function showBackup(){
 }
 
 function downloadBackup(){
-  const a = document.createElement("a");
-  const json = JSON.stringify(db);
-  // скачиваем открытую базу как есть; она зашифрована при сохранении,
-  // но для портативного бэкапа шифруем явно
   (async () => {
-    const bundle = await encryptJSON(db, NO_PASSWORD_KEY);
-    const blob = new Blob([JSON.stringify(bundle)], {type:"application/json"});
-    a.href = URL.createObjectURL(blob);
-    a.download = "psyche-backup-" + today() + ".psyche";
-    a.click();
-    URL.revokeObjectURL(a.href);
+    try{
+      const bundle = await encryptJSON(db, NO_PASSWORD_KEY);
+      const blob = new Blob([JSON.stringify(bundle)], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "psyche-backup-" + today() + ".psyche";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    }catch(e){
+      reportSaveError(e);
+    }
   })();
 }
 

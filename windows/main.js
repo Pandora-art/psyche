@@ -20,7 +20,10 @@ function createWindow() {
     },
   });
 
-  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  const htmlPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'psyche.html')
+    : path.join(__dirname, '..', 'psyche.html');
+  mainWindow.loadFile(htmlPath);
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
