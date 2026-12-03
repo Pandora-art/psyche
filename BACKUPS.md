@@ -33,8 +33,8 @@ shasum -a 256 Psyche-macOS.dmg
 
 | Файл | Размер | SHA-256 |
 |---|---|---|
-| `Psyche-macOS.dmg` | 3,8 МБ | `b6c09cab07dd105464f78da29952056d01be36cd75a32511b0b31c276b86cfe2` |
-| `Psyche-Windows.zip` | 155 МБ | `4036c4caf1302f36083e685b22b7f95e817853352cacb412f2863bfdea41b54a` |
+| `Psyche-macOS.dmg` | 3,8 МБ | `0354db6e4f7d8093b3c8f76e487e1be35689b69fe98f9d5d067ae69b68b18adf` |
+| `Psyche-Windows.zip` | 155 МБ | `2c9fcf921752fd91ffea31a30f3581a2b5fddb75fbfc2ba058faa0fbf882a35f` |
 
 ### v1.0.0 — 1 декабря 2026
 
